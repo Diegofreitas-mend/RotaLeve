@@ -17,7 +17,9 @@ defmodule MeuBot.Consumer do
         guild_id: servidor
       }
       when bot != true ->
-        responder(canal, despachar(conteudo, usuario, is_nil(servidor)))
+        mensagem_direta? = is_nil(servidor)
+        resposta = despachar(conteudo, usuario, mensagem_direta?)
+        responder(canal, resposta)
 
       _ ->
         :ok
@@ -30,46 +32,40 @@ defmodule MeuBot.Consumer do
     |> executar(usuario, mensagem_direta?)
   end
 
-  defp executar(["!hora"], _usuario, _mensagem_direta?), do: Commands.hora()
+  defp executar({"!help", ""}, _usuario, _mensagem_direta?), do: Commands.ajuda()
+  defp executar({"!hora", ""}, _usuario, _mensagem_direta?), do: Commands.hora()
+  defp executar({"!hora", _argumentos}, _usuario, _mensagem_direta?), do: "Use `!hora`."
+  defp executar({"!cambio", moeda}, _usuario, _mensagem_direta?), do: Commands.cambio(moeda)
+  defp executar({"!sol", cidade}, _usuario, _mensagem_direta?), do: Commands.sol(cidade)
 
-  defp executar(["!hora", _argumentos], _usuario, _mensagem_direta?), do: "Use `!hora`."
-
-  defp executar(["!cambio", moeda], _usuario, _mensagem_direta?), do: Commands.cambio(moeda)
-
-  defp executar(["!cambio"], _usuario, _mensagem_direta?), do: Commands.uso_cambio()
-
-  defp executar(["!feriados", argumentos], _usuario, _mensagem_direta?) do
+  defp executar({"!feriados", argumentos}, _usuario, _mensagem_direta?) do
     case String.split(argumentos) do
       [pais, ano] -> Commands.feriados(pais, ano)
       _ -> Commands.uso_feriados()
     end
   end
 
-  defp executar(["!feriados"], _usuario, _mensagem_direta?), do: Commands.uso_feriados()
-
-  defp executar(["!sol", cidade], _usuario, _mensagem_direta?), do: Commands.sol(cidade)
-
-  defp executar(["!sol"], _usuario, _mensagem_direta?), do: Commands.uso_sol()
-
-  defp executar(["!destino" | _argumentos], _usuario, false) do
+  defp executar({"!destino", _argumentos}, _usuario, false) do
     "Use `!destino` em uma mensagem direta comigo."
   end
 
-  defp executar(["!destino", argumentos], usuario, true) do
+  defp executar({"!destino", argumentos}, usuario, true) do
     case separar_comando(argumentos) do
-      ["salvar", cidade] -> Commands.salvar_destino(usuario, cidade)
-      ["ver"] -> Commands.ver_destino(usuario)
-      _ -> uso_destino()
+      {"salvar", cidade} when cidade != "" -> Commands.salvar_destino(usuario, cidade)
+      {"ver", ""} -> Commands.ver_destino(usuario)
+      _ -> "Use `!destino salvar <cidade>` ou `!destino ver`."
     end
   end
 
-  defp executar(["!destino"], _usuario, true), do: uso_destino()
+  defp executar(_comando, _usuario, _mensagem_direta?), do: :ignorar
 
-  defp executar(_partes, _usuario, _mensagem_direta?), do: :ignorar
-
-  defp uso_destino, do: "Use `!destino salvar <cidade>` ou `!destino ver`."
-
-  defp separar_comando(texto), do: texto |> String.trim() |> String.split(~r/\s+/u, parts: 2)
+  defp separar_comando(texto) do
+    # Divide uma vez para preservar nomes com espaços, como "São Luís".
+    case String.split(String.trim(texto), ~r/\s+/u, parts: 2) do
+      [comando, argumentos] -> {comando, argumentos}
+      [comando] -> {comando, ""}
+    end
+  end
 
   defp responder(_canal, :ignorar), do: :ok
 

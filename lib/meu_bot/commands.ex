@@ -11,6 +11,22 @@ defmodule MeuBot.Commands do
   @cabecalhos_http [{"Accept", "application/json"}, {"User-Agent", "RotaLeve/0.1"}]
   @opcoes_http [timeout: 5_000, recv_timeout: 5_000]
 
+  def ajuda do
+    """
+    **Comandos do RotaLeve**
+
+    `!hora` — Mostra a hora UTC.
+    `!cambio USD` — Mostra o valor de 1 dólar em reais.
+    `!feriados BR 2026` — Lista os dois primeiros feriados públicos nacionais do ano.
+    `!sol Fortaleza, Ceará` — Mostra os horários locais do nascer e do pôr do sol.
+
+    **Por mensagem direta**
+    `!destino salvar Salvador` — Salva seu destino.
+    `!destino ver` — Mostra seu destino salvo.
+    """
+    |> String.trim()
+  end
+
   def hora do
     with {:ok, %{"utc_iso" => data_hora}} when is_binary(data_hora) <- consultar_json(@url_hora),
          {:ok, horario} <- extrair_horario(data_hora) do
@@ -23,7 +39,7 @@ defmodule MeuBot.Commands do
   def cambio(moeda) do
     codigo = String.upcase(moeda)
 
-    if Regex.match?(~r/\A[A-Z]{3}\z/, codigo) and codigo != "BRL" do
+    if String.match?(codigo, ~r/\A[A-Z]{3}\z/) and codigo != "BRL" do
       consultar_cambio(codigo)
     else
       uso_cambio()
@@ -35,8 +51,10 @@ defmodule MeuBot.Commands do
   def feriados(pais, ano) do
     codigo = String.upcase(pais)
 
-    if Regex.match?(~r/\A[A-Z]{2}\z/, codigo) and Regex.match?(~r/\A[0-9]{4}\z/, ano) and
-         ano != "0000" do
+    pais_valido? = String.match?(codigo, ~r/\A[A-Z]{2}\z/)
+    ano_valido? = String.match?(ano, ~r/\A[0-9]{4}\z/) and ano != "0000"
+
+    if pais_valido? and ano_valido? do
       consultar_feriados(codigo, ano)
     else
       uso_feriados()
@@ -80,7 +98,8 @@ defmodule MeuBot.Commands do
       casas_decimais = if taxa < 0.01, do: 8, else: 2
       valor = :erlang.float_to_binary(taxa * 1.0, decimals: casas_decimais)
       valor_em_reais = String.replace(valor, ".", ",")
-      "1 #{codigo} = R$ #{valor_em_reais} · Taxa de referência de #{data_br(data_cambio)}."
+      data_formatada = Calendar.strftime(data_cambio, "%d/%m/%Y")
+      "1 #{codigo} = R$ #{valor_em_reais} · Taxa de referência de #{data_formatada}."
     else
       {:error, {:http, codigo_http}} when codigo_http in [400, 404, 422] ->
         "Essa moeda não está disponível para consulta."
@@ -96,7 +115,7 @@ defmodule MeuBot.Commands do
         linhas =
           feriados
           |> Enum.flat_map(&ler_feriado_nacional/1)
-          |> Enum.sort_by(fn {data, _nome} -> Date.to_iso8601(data) end)
+          |> Enum.sort_by(fn {data, _nome} -> data end, Date)
           |> Enum.take(2)
           |> Enum.map(fn {data, nome} -> "#{Calendar.strftime(data, "%d/%m")} · #{nome}" end)
 
@@ -160,29 +179,31 @@ defmodule MeuBot.Commands do
   defp encontrar_cidade(cidade) do
     consulta = URI.encode_query(name: cidade, count: 1, language: "pt")
 
-    with {:ok, dados} when is_map(dados) <- consultar_json("#{@url_cidades}?#{consulta}") do
-      case Map.get(dados, "results", []) do
-        [%{"name" => nome, "latitude" => lat, "longitude" => lng} = local | _outros]
-        when is_binary(nome) and is_number(lat) and is_number(lng) ->
-          {:ok, local}
-
-        [] ->
-          {:error, :cidade_inexistente}
-
-        _ ->
-          {:error, :resposta_invalida}
-      end
+    with {:ok, %{} = dados} <- consultar_json("#{@url_cidades}?#{consulta}"),
+         [%{"name" => nome, "latitude" => lat, "longitude" => lng} = local | _outros]
+         when is_binary(nome) and is_number(lat) and is_number(lng) <-
+           Map.get(dados, "results", []) do
+      {:ok, local}
+    else
+      [] -> {:error, :cidade_inexistente}
+      _ -> {:error, :resposta_invalida}
     end
   end
 
   defp extrair_horario(nil), do: {:ok, "não ocorre hoje"}
 
-  defp extrair_horario(<<_data::binary-size(10), "T", horario::binary-size(5), _resto::binary>>),
-    do: {:ok, horario}
+  defp extrair_horario(data_hora) when is_binary(data_hora) do
+    # A API já informa a hora local. O texto após o "T" começa com HH:MM.
+    case String.split(data_hora, "T", parts: 2) do
+      [data, horario] when byte_size(data) == 10 and byte_size(horario) >= 5 ->
+        {:ok, String.slice(horario, 0, 5)}
+
+      _ ->
+        {:error, :horario_invalido}
+    end
+  end
 
   defp extrair_horario(_valor), do: {:error, :horario_invalido}
-
-  defp data_br(data), do: Calendar.strftime(data, "%d/%m/%Y")
 
   defp consultar_json(url) do
     requisitar = Application.get_env(:meu_bot, :requisitar_http, &HTTPoison.get/3)

@@ -122,6 +122,13 @@ defmodule MeuBot.ConsumerTest do
     assert Consumer.handle_event({:READY, %{}, nil}) == :noop
   end
 
+  test "mostra a ajuda pela mesma rota dos outros comandos" do
+    ajuda = Consumer.despachar("!help", 42, false)
+
+    assert ajuda =~ "Comandos do RotaLeve"
+    assert ajuda =~ "!destino ver"
+  end
+
   defp simular_http(funcao) do
     Application.put_env(:meu_bot, :requisitar_http, fn url, _cabecalhos, _opcoes ->
       funcao.(url)

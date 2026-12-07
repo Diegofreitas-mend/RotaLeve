@@ -55,6 +55,8 @@ Com o bot on-line, envie `!hora` no canal de teste. Para guardar um destino, abr
 | `!sol <cidade>` | `!sol Fortaleza, Ceará` | Fortaleza, Ceará, Brasil · Nascer do sol às 05:14 · Pôr do sol às 17:29, no horário local. |
 | `!destino salvar <cidade>` ou `!destino ver` | `!destino salvar São Luís`, seguido de `!destino ver` por mensagem direta | Destino salvo: São Luís. Depois, Seu destino é São Luís. |
 
+Use `!help` para consultar a lista de comandos no próprio Discord.
+
 Os horários e a cotação na tabela são ilustrativos. Use códigos como `USD` para moedas e `AT` ou `BR` para países. `!feriados` mostra os dois primeiros feriados públicos nacionais do ano, com os nomes devolvidos pela API. `!sol` usa o primeiro resultado da busca de cidades. Acrescente o estado ou país depois de uma vírgula para refinar a busca.
 
 ## APIs
