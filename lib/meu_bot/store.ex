@@ -29,7 +29,8 @@ defmodule MeuBot.Store do
 
   @impl true
   def handle_call({:consultar, usuario}, _origem, estado) do
-    {:reply, Map.fetch(estado.destinos, usuario), estado}
+    destino = Map.fetch(estado.destinos, usuario)
+    {:reply, destino, estado}
   end
 
   def handle_call({:salvar, usuario, cidade}, _origem, estado) do
@@ -50,19 +51,12 @@ defmodule MeuBot.Store do
   end
 
   defp decodificar(conteudo) do
-    case Jason.decode(conteudo) do
-      {:ok, destinos} when is_map(destinos) ->
-        if Enum.all?(destinos, fn {_usuario, cidade} -> is_binary(cidade) end) do
-          {:ok, destinos}
-        else
-          {:error, :formato_invalido}
-        end
-
-      {:ok, _outro_formato} ->
-        {:error, :formato_invalido}
-
-      {:error, _motivo} ->
-        {:error, :json_invalido}
+    with {:ok, destinos} when is_map(destinos) <- Jason.decode(conteudo),
+         true <- Enum.all?(Map.values(destinos), &is_binary/1) do
+      {:ok, destinos}
+    else
+      {:error, _motivo} -> {:error, :json_invalido}
+      _ -> {:error, :formato_invalido}
     end
   end
 
