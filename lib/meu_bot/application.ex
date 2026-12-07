@@ -5,7 +5,7 @@ defmodule MeuBot.Application do
 
   @impl true
   def start(_tipo, _argumentos) do
-    filhos = []
+    filhos = [MeuBot.Store, MeuBot.Consumer]
     opcoes = [strategy: :one_for_one, name: MeuBot.Supervisor]
     Supervisor.start_link(filhos, opcoes)
   end
