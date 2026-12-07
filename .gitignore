@@ -1,0 +1,14 @@
+# Arquivos gerados pelo Mix e pelo Erlang.
+/_build/
+/cover/
+/deps/
+/doc/
+/tmp/
+erl_crash.dump
+*.ez
+meu_bot-*.tar
+
+# Credenciais e dados locais.
+.env
+.env.*
+/dados/
